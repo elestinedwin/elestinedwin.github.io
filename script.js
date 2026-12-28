@@ -36,11 +36,37 @@ const liveDriveConfig = window.DRIVE_GALLERY_CONFIG;
 const SECTIONS=window.GallerySections;
 let liveDriveFolders=SECTIONS.normalize({version:1,sections:SECTIONS.defaults});
 let activeFilter = "all";
+let galleryPage=0;
+let gallerySize=galleryPageSize();
+let swipeStart=null, suppressGalleryClickUntil=0;
 let viewerIds = [];
 let currentFilmIndex = 0;
 let folderStatus = {};
 let refreshing = false;
 let lastFocus;
+
+// Each page has three rows, matching the responsive CSS column count.
+function galleryPageSize(){
+  if(window.matchMedia?.("(max-width: 380px)").matches)return 3;
+  if(window.matchMedia?.("(max-width: 760px)").matches)return 6;
+  return 12;
+}
+function updatePagination(count){
+  const total=Math.max(1,Math.ceil(count/gallerySize));
+  galleryPage=Math.max(0,Math.min(galleryPage,total-1));
+  const nav=document.querySelector("#gallery-pagination");
+  nav.hidden=total<=1;
+  document.querySelector("#gallery-prev").disabled=galleryPage===0;
+  document.querySelector("#gallery-next").disabled=galleryPage>=total-1;
+  document.querySelector("#gallery-page-label").textContent=`Page ${galleryPage+1} of ${total} · ${Math.min(count,galleryPage*gallerySize+1)}–${Math.min(count,(galleryPage+1)*gallerySize)} of ${count}`;
+}
+function changeGalleryPage(direction){
+  const total=Math.ceil(filteredFilms().length/gallerySize);
+  const next=Math.max(0,Math.min(galleryPage+direction,total-1));
+  if(next===galleryPage)return;
+  galleryPage=next;renderFilms(direction);
+  grid.scrollIntoView?.({block:"start",behavior:window.matchMedia?.("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+}
 
 function filteredFilms() {
   const query = searchInput.value.trim().toLowerCase();
@@ -111,7 +137,7 @@ async function refreshLiveDriveGallery() {
       if(config.ok)liveDriveFolders=SECTIONS.normalize(await config.json());
     } catch {}
     const changed=JSON.stringify(previousFolders)!==JSON.stringify(liveDriveFolders);
-    if(activeFilter!=="all"&&!liveDriveFolders.some(s=>s.key===activeFilter))activeFilter="all";
+    if(activeFilter!=="all"&&!liveDriveFolders.some(s=>s.key===activeFilter)){activeFilter="all";galleryPage=0;}
     if(changed)renderFilters();
     const groups=liveDriveConfig?.apiKey?await Promise.allSettled(liveDriveFolders.map(readDriveFolder)):liveDriveFolders.map(()=>({status:"rejected"}));
     const previousStatus=JSON.stringify(folderStatus);
@@ -141,8 +167,11 @@ function renderFilters() {
   ).join("");
 }
 
-function renderFilms() {
+function renderFilms(direction=0) {
   const visibleFilms = filteredFilms();
+  updatePagination(visibleFilms.length);
+  if(direction)grid.dataset.pageMotion=direction>0?"forward":"back";
+  else delete grid.dataset.pageMotion;
   const section=liveDriveFolders.find(s=>s.key===activeFilter);
   const isWeddingView=section?.key==="wedding"&&section.name==="Wedding";
   const isPhotoView=section?.media==="image";
@@ -161,7 +190,7 @@ function renderFilms() {
     grid.innerHTML = `<p class="empty-state">${message}</p>`;
     return;
   }
-  grid.innerHTML = visibleFilms.map((film) => {
+  grid.innerHTML = visibleFilms.slice(galleryPage*gallerySize,(galleryPage+1)*gallerySize).map((film) => {
     const isPhoto = film.isPhoto;
     const title = escapeHtml(film.title);
     const thumb = thumbUrl(film.id, film.thumbnailVersion);
@@ -246,6 +275,7 @@ function closeSearch() {
   searchLayer.classList.remove("open");
   searchLayer.setAttribute("aria-hidden", "true");
   searchInput.value = "";
+  galleryPage=0;
   renderFilms();
   lastFocus?.focus();
 }
@@ -254,6 +284,7 @@ filterBar.addEventListener("click",event=>{
   const filter=event.target.closest("[data-filter]");
   if(!filter)return;
   activeFilter=filter.dataset.filter;
+  galleryPage=0;
   filterBar.querySelectorAll(".filter").forEach(button=>{
     button.classList.toggle("active",button===filter);
     button.setAttribute("aria-pressed",String(button===filter));
@@ -261,7 +292,29 @@ filterBar.addEventListener("click",event=>{
   renderFilms();
 });
 
+document.querySelector("#gallery-prev").addEventListener("click",()=>changeGalleryPage(-1));
+document.querySelector("#gallery-next").addEventListener("click",()=>changeGalleryPage(1));
+window.addEventListener?.("resize",()=>{
+  const size=galleryPageSize();
+  if(size===gallerySize)return;
+  galleryPage=Math.floor(galleryPage*gallerySize/size);
+  gallerySize=size;renderFilms();
+});
+grid.addEventListener("touchstart",event=>{
+  swipeStart=event.touches.length===1?{x:event.touches[0].clientX,y:event.touches[0].clientY}:null;
+},{passive:true});
+grid.addEventListener("touchmove",event=>{if(event.touches.length!==1)swipeStart=null;},{passive:true});
+grid.addEventListener("touchcancel",()=>{swipeStart=null;},{passive:true});
+grid.addEventListener("touchend",event=>{
+  if(!swipeStart)return;
+  const point=event.changedTouches[0],dx=point.clientX-swipeStart.x,dy=point.clientY-swipeStart.y;
+  swipeStart=null;
+  if(Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.5)return;
+  suppressGalleryClickUntil=Date.now()+450;
+  changeGalleryPage(dx<0?1:-1);
+},{passive:true});
 grid.addEventListener("click", (event) => {
+  if(Date.now()<suppressGalleryClickUntil){event.preventDefault();return;}
   const card = event.target.closest("[data-film-id]");
   if (card) openPlayer(card.dataset.filmId);
 });
@@ -270,7 +323,7 @@ document.querySelector("#close-search").addEventListener("click", closeSearch);
 document.querySelector("#close-player").addEventListener("click", closePlayer);
 document.querySelector("#previous-film").addEventListener("click", () => stepFilm(-1));
 document.querySelector("#next-film").addEventListener("click", () => stepFilm(1));
-searchInput.addEventListener("input", renderFilms);
+searchInput.addEventListener("input",()=>{galleryPage=0;renderFilms();});
 
 [searchLayer, playerLayer].forEach((layer) => layer.addEventListener("click", (event) => {
   if (event.target === layer) layer === searchLayer ? closeSearch() : closePlayer();

@@ -162,3 +162,18 @@ kbd { padding: .1rem .3rem; border: 1px solid #94a0a1; border-radius: .2rem; fon
 .photo-frame .photo-preview[hidden] { display: none; }
 .photo-original { align-self: center; font: .7rem var(--mono); color: var(--paper); text-underline-offset: .25em; padding: .6rem; }
 .film-card img[hidden] { display: none; }
+
+/* Three-row archive pages. Keep the grid visible and use simple manual controls. */
+.film-grid{touch-action:pan-y;scroll-margin-top:1rem}
+.gallery-pagination{display:flex;align-items:center;justify-content:center;gap:clamp(.65rem,3vw,2rem);margin:1.8rem 0 0;border-top:1px solid rgba(13,23,32,.2);padding-top:1.2rem}
+.gallery-pagination[hidden]{display:none!important}
+.gallery-page-button{border:1px solid rgba(13,23,32,.3);background:transparent;color:var(--ink);border-radius:999px;font:600 .73rem var(--mono);white-space:nowrap;padding:.65rem 1rem;cursor:pointer}
+.gallery-page-button:hover:not(:disabled),.gallery-page-button:focus-visible{background:var(--ink);color:var(--paper)}
+.gallery-page-button:disabled{opacity:.35;cursor:default}
+.gallery-page-label{font:.7rem/1.4 var(--mono);color:#637079;text-align:center;margin:0}
+.film-grid[data-page-motion="forward"]>.film-card{animation:gallery-forward .24s ease-out both}
+.film-grid[data-page-motion="back"]>.film-card{animation:gallery-back .24s ease-out both}
+@keyframes gallery-forward{from{opacity:.55;transform:translateX(12px)}to{opacity:1;transform:none}}
+@keyframes gallery-back{from{opacity:.55;transform:translateX(-12px)}to{opacity:1;transform:none}}
+@media(max-width:380px){.gallery-pagination{gap:.4rem}.gallery-page-button{padding:.55rem .65rem;font-size:.65rem}.gallery-page-label{font-size:.62rem}}
+@media(prefers-reduced-motion:reduce){.film-grid[data-page-motion]>.film-card{animation:none}}

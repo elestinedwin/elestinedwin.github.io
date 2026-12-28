@@ -14,7 +14,7 @@
       href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=studio-sections-v1" />
+    <link rel="stylesheet" href="styles.css?v=gallery-pagination-v1" />
   </head>
   <body>
     <a class="skip-link" href="#work">Skip to portfolio</a>
@@ -68,6 +68,11 @@
         </div>
 
         <div class="film-grid" id="film-grid" aria-live="polite"></div>
+        <nav class="gallery-pagination" id="gallery-pagination" aria-label="Portfolio gallery pages" hidden>
+          <button class="gallery-page-button" id="gallery-prev" type="button" aria-label="Previous page">← Previous</button>
+          <p class="gallery-page-label" id="gallery-page-label" aria-live="polite"></p>
+          <button class="gallery-page-button" id="gallery-next" type="button" aria-label="Next page">Next →</button>
+        </nav>
       </section>
 
       <section class="broadcast-showcase" aria-labelledby="broadcast-title">
@@ -148,7 +153,7 @@
 
     <script src="drive-config.js"></script>
     <script src="gallery-sections.js?v=1"></script>
-    <script src="script.js?v=studio-sections-v2"></script>
+    <script src="script.js?v=gallery-pagination-v1"></script>
   </body>
 </html>
 
