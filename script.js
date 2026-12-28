@@ -235,10 +235,9 @@ function openPlayer(id, stepping = false) {
   playerFrame.classList.toggle("photo-frame", !!film.isPhoto);
   if (film.isPhoto) {
     const src = thumbUrl(film.id, film.thumbnailVersion, "w2000");
-    const href = `https://drive.google.com/file/d/${encodeURIComponent(film.id)}/view`;
-    playerFrame.innerHTML = `<img class="photo-preview" src="${escapeHtml(src)}" alt="${escapeHtml(film.title)}" /><a class="photo-original" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">Open original in Drive ↗</a>`;
+    playerFrame.innerHTML = `<img class="photo-preview" src="${escapeHtml(src)}" alt="${escapeHtml(film.title)}" />`;
     const image = playerFrame.querySelector("img");
-    image.addEventListener("error", () => { image.hidden = true; });
+    image.addEventListener("error", () => { if(!playerFrame.contains(image))return; image.hidden = true; const notice=document.createElement("p");notice.textContent="Photo preview unavailable.";playerFrame.append(notice); });
   } else {
     playerFrame.innerHTML = `<iframe src="https://drive.google.com/file/d/${encodeURIComponent(film.id)}/preview" title="${escapeHtml(film.title)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
   }
