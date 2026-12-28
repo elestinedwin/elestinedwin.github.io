@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Elestin Studio · Portfolio Manager</title>
+<link rel="stylesheet" href="studio.css?v=1">
+<script src="gallery-sections.js?v=1" defer></script>
+<script src="studio.js?v=1" defer></script>
+</head>
+<body>
+<header class="topbar">
+ <a class="brand" href="studio.html"><span class="mark">E.</span><span>Elestin <b>Studio</b><small>PORTFOLIO MANAGER</small></span></a>
+ <div class="actions"><a class="ghost" href="./#work" target="_blank" rel="noopener noreferrer">Visit website ↗</a><button id="lock" class="ghost" type="button" hidden>Sign out</button></div>
+</header>
+<main>
+<section id="login-panel" class="login">
+ <div class="eyebrow">OWNER ACCESS</div>
+ <h1>Your work.<br><em>In your hands.</em></h1>
+ <p>Manage your portfolio collections from one place. Upload to your Google Drive folders and publish new sections when you’re ready.</p>
+ <form id="login-form" novalidate>
+  <label for="access-key">Elestin’s GitHub Studio access token</label>
+  <input id="access-key" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" required>
+  <button class="primary" type="submit" id="unlock">Unlock Studio</button>
+ </form>
+ <p id="login-status" class="status" role="status" aria-live="polite"></p>
+ <details><summary>First-time setup</summary>
+  <p>Create a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">fine-grained access token on GitHub ↗</a> while signed in as <strong>elestinedwin</strong>. Choose only <strong>elestinedwin.github.io</strong>, set <strong>Contents: Read and write</strong>, and choose an expiry date. GitHub automatically includes Metadata read access.</p>
+  <p>Enter the token only here on Elestin’s website. It is sent directly to GitHub and kept only for this browser tab until sign-out or reload. Never share it in chat.</p>
+ </details>
+</section>
+<section id="studio-panel" hidden>
+ <div class="intro"><div><div class="eyebrow">CREATOR WORKSPACE / LIVE PORTFOLIO</div><h1>All work <em>collections.</em></h1><p>Open a Drive folder to add or organize media. The public website refreshes automatically each minute.</p></div><button class="primary" type="button" id="add">+ Add section</button></div>
+ <div class="summary"><div><small>ACTIVE SECTIONS</small><strong id="section-count">0</strong></div><div><small>SYNC</small><strong>Every minute</strong></div><div><small>ACCOUNT</small><strong id="account">elestinedwin</strong></div></div>
+ <div id="section-list" class="cards"></div>
+ <div class="publish-bar"><div><b id="draft-state">All changes saved</b><p id="save-status" class="status" role="status" aria-live="polite"></p></div><button class="primary" id="publish" type="button" disabled>Save &amp; publish</button></div>
+ <details class="workflow"><summary>How the portfolio updates</summary><p>Drive uploads do not require a website edit. Keep portfolio media visible to anyone with the link. Add a section with a Drive folder link and select Photo, Video or Both, then save and publish. Removing a section only removes it from your website; it never deletes Drive files.</p></details>
+</section>
+</main>
+<dialog id="editor">
+<form id="section-form" novalidate>
+ <div class="eyebrow">PORTFOLIO SECTION</div>
+ <h2 id="editor-title">Add section</h2>
+ <label for="section-name">Section name</label><input id="section-name" maxlength="60" placeholder="e.g. Events" required>
+ <label for="section-folder">Google Drive folder link</label><input id="section-folder" type="url" placeholder="https://drive.google.com/drive/folders/…" required>
+ <label for="section-media">Media type</label><select id="section-media"><option value="video">Videos</option><option value="image">Photos</option><option value="both">Photos and videos</option></select>
+ <p id="editor-error" class="status" role="alert"></p>
+ <div class="editor-actions"><button type="button" class="ghost" id="cancel-editor">Cancel</button><button type="submit" class="primary">Save section</button></div>
+</form>
+</dialog>
+<footer>ELESTIN STUDIO · OWNER WORKSPACE · Media stays in Google Drive</footer>
+</body>
+</html>

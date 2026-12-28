@@ -28,3 +28,11 @@ To activate that job, create a Google Cloud **service account** with the Google 
 
 This is a dependency-free static site. In GitHub, open **Settings → Pages**, choose **Deploy from a branch**, then select the repository's `main` branch and the `/ (root)` folder.
 
+
+## Elestin Studio
+
+Open **https://elestinedwin.github.io/studio.html**. The Studio is separate from the public portfolio and is not linked from it. The static sign-in screen can be loaded by anyone, but the editing workspace requires a fine-grained GitHub token authenticated as the repository owner, `elestinedwin`. To issue a token, select only this repository with Contents read/write and a limited expiry. Do not commit or share the token. It remains in the current browser memory, not in cookies, local storage, or the repository.
+
+- Open a collection's Drive folder from Studio to upload and organize its files. Nothing is transferred to GitHub.
+- Add or edit sections with a name, Google Drive folder link, and media type; reorder or remove sections without affecting files. Save & publish writes `sections.json` to the main branch, triggering the existing Pages deployment.
+- The website checks the section list and linked Drive folders on page load and once a minute. Only media shared with visitors is shown. All work combines all sections.

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "sections": [
+    {
+      "key": "wedding",
+      "name": "Wedding",
+      "folderId": "1Q9ggNqy97KpFJl_OSEyClvQ4CvUNb3eP",
+      "media": "video"
+    },
+    {
+      "key": "corporate",
+      "name": "Corporate",
+      "folderId": "17EIbqk4WS5Gt4HNpcT4DnZuGCc-tDxGg",
+      "media": "video"
+    },
+    {
+      "key": "reels",
+      "name": "Reels",
+      "folderId": "1YrBIR_c9jiumiudIZ8sDDsPxOk52tVQf",
+      "media": "video"
+    },
+    {
+      "key": "photo",
+      "name": "Photo",
+      "folderId": "1FRbBkAlsV2FaRX2GZwgPkmvccBlScM1R",
+      "media": "image"
+    }
+  ]
+}

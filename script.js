@@ -24,7 +24,7 @@ const grid = document.querySelector("#film-grid");
 const workHeading = document.querySelector(".section-heading");
 const workTitle = document.querySelector("#work-title");
 const workCount = document.querySelector("#work-count");
-const filters = document.querySelectorAll(".filter");
+const filterBar = document.querySelector("#gallery-filters");
 const searchLayer = document.querySelector("#search-layer");
 const searchInput = document.querySelector("#film-search");
 const playerLayer = document.querySelector("#player-layer");
@@ -33,17 +33,12 @@ const playerTitle = document.querySelector("#player-title");
 const playerCategory = document.querySelector("#player-category");
 const playerPosition = document.querySelector("#player-position");
 const liveDriveConfig = window.DRIVE_GALLERY_CONFIG;
-const photoFolder = { id: "1FRbBkAlsV2FaRX2GZwgPkmvccBlScM1R", category: "photo", display: "Photo", mimePrefix: "image/" };
-const liveDriveFolders = [
-  { id: "1Q9ggNqy97KpFJl_OSEyClvQ4CvUNb3eP", category: "wedding", display: "Wedding" },
-  { id: "17EIbqk4WS5Gt4HNpcT4DnZuGCc-tDxGg", category: "corporate", display: "Corporate" },
-  { id: "1YrBIR_c9jiumiudIZ8sDDsPxOk52tVQf", category: "reels", display: "Reel" },
-  photoFolder,
-];
+const SECTIONS=window.GallerySections;
+let liveDriveFolders=SECTIONS.normalize({version:1,sections:SECTIONS.defaults});
 let activeFilter = "all";
 let viewerIds = [];
 let currentFilmIndex = 0;
-let photoStatus = liveDriveConfig?.apiKey ? "loading" : "unavailable";
+let folderStatus = {};
 let refreshing = false;
 let lastFocus;
 
@@ -76,14 +71,15 @@ async function readDriveFolder(folder) {
   do {
     const params = new URLSearchParams({
       key: liveDriveConfig.apiKey,
-      q: `'${folder.id}' in parents and trashed = false`,
+      q: `'${folder.folderId}' in parents and trashed = false`,
       fields: "nextPageToken,files(id,name,mimeType,createdTime,modifiedTime)",
       orderBy: "createdTime desc",
       pageSize: "100",
     });
     if (pageToken) params.set("pageToken", pageToken);
 
-    const response = await fetch(`https://www.googleapis.com/drive/v3/files?${params}`);
+    const headers=folder.resourceKey?{"X-Goog-Drive-Resource-Keys":folder.folderId+"/"+folder.resourceKey}:{};
+    const response = await fetch(`https://www.googleapis.com/drive/v3/files?${params}`,{headers});
     if (!response.ok) throw new Error(`Google Drive returned ${response.status}`);
 
     const result = await response.json();
@@ -92,56 +88,78 @@ async function readDriveFolder(folder) {
   } while (pageToken);
 
   return files
-    .filter((file) => file.mimeType?.startsWith(folder.mimePrefix || "video/") && /^[A-Za-z0-9_-]+$/.test(file.id))
+    .filter((file) => SECTIONS.accepts(folder,file.mimeType) && /^[A-Za-z0-9_-]+$/.test(file.id))
     .map((file) => ({
       id: file.id,
       title: filmTitle(file.name),
-      category: folder.category,
-      display: folder.display,
+      category: folder.key,
+      display: folder.key==="reels"&&folder.name==="Reels"?"Reel":folder.name,
+      folderId:folder.folderId,
       thumbnailVersion: file.modifiedTime,
-      isPhoto: folder.category === "photo",
+      isPhoto: file.mimeType.startsWith("image/"),
     }));
 }
 
 async function refreshLiveDriveGallery() {
-  if (!liveDriveConfig?.apiKey || refreshing) return;
+  if (refreshing) return;
   refreshing = true;
   try {
-    const groups = await Promise.allSettled(liveDriveFolders.map(readDriveFolder));
-    const previousStatus = photoStatus;
-    const updated = liveDriveFolders.flatMap((folder, index) => {
-      const result = groups[index];
-      if (folder.category === "photo") photoStatus = result.status === "fulfilled" ? "ready" : "unavailable";
-      // A failure in one folder must never remove the other collections.
-      return result.status === "fulfilled" ? result.value : films.filter((film) => film.category === folder.category);
+    // Sections are published in the repository. Keep the most recent valid list on network failure.
+    const previousFolders=liveDriveFolders;
+    try {
+      const config=await fetch("sections.json",{cache:"no-store"});
+      if(config.ok)liveDriveFolders=SECTIONS.normalize(await config.json());
+    } catch {}
+    const changed=JSON.stringify(previousFolders)!==JSON.stringify(liveDriveFolders);
+    if(activeFilter!=="all"&&!liveDriveFolders.some(s=>s.key===activeFilter))activeFilter="all";
+    if(changed)renderFilters();
+    const groups=liveDriveConfig?.apiKey?await Promise.allSettled(liveDriveFolders.map(readDriveFolder)):liveDriveFolders.map(()=>({status:"rejected"}));
+    const previousStatus=JSON.stringify(folderStatus);
+    const nextStatus={};
+    const updated=liveDriveFolders.flatMap((folder,index)=>{
+      const result=groups[index];
+      nextStatus[folder.key]=result.status==="fulfilled"?"ready":"unavailable";
+      if(result.status==="fulfilled")return result.value;
+      // Keep existing items only if the category still uses the same source folder and media type.
+      const previous=previousFolders.find(x=>x.key===folder.key);
+      if(!previous||previous.folderId!==folder.folderId||previous.media!==folder.media||previous.resourceKey!==folder.resourceKey)return [];
+      return films.filter(film=>film.category===folder.key).map(film=>({...film,display:folder.key==="reels"&&folder.name==="Reels"?"Reel":folder.name}));
     });
-    if (JSON.stringify(updated) !== JSON.stringify(films) || photoStatus !== previousStatus) {
-      films = updated;
-      renderFilms();
+    folderStatus=nextStatus;
+    if(changed||JSON.stringify(updated)!==JSON.stringify(films)||JSON.stringify(folderStatus)!==previousStatus){
+      films=updated;renderFilms();
     }
-  } finally {
-    refreshing = false;
-  }
+  } finally { refreshing=false; }
 }
 
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 
+function renderFilters() {
+  filterBar.innerHTML=[{key:"all",name:"All work"},...liveDriveFolders].map(section=>
+    `<button class="filter${section.key===activeFilter?" active":""}" data-filter="${escapeHtml(section.key)}" type="button" aria-pressed="${section.key===activeFilter}">${escapeHtml(section.name)}</button>`
+  ).join("");
+}
+
 function renderFilms() {
   const visibleFilms = filteredFilms();
-  const isWeddingView = activeFilter === "wedding";
-  const isPhotoView = activeFilter === "photo";
+  const section=liveDriveFolders.find(s=>s.key===activeFilter);
+  const isWeddingView=section?.key==="wedding"&&section.name==="Wedding";
+  const isPhotoView=section?.media==="image";
   workHeading.classList.toggle("is-wedding-view", isWeddingView);
-  workTitle.textContent = isWeddingView ? "Wedding films" : isPhotoView ? "Photography" : "Selected work";
-  document.querySelector("#photo-source").hidden = !isPhotoView;
+  workTitle.textContent=section?SECTIONS.title(section):"Selected work";
+  const source=document.querySelector("#photo-source");
+  source.hidden=!isPhotoView;
+  if(isPhotoView)source.querySelector("a").href=SECTIONS.folderUrl(section);
   const photos = visibleFilms.filter((film) => film.isPhoto).length;
   const videos = visibleFilms.length - photos;
   const label = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
   workCount.textContent = isPhotoView ? label(photos, "photo") : photos ? [videos && label(videos, "film"), label(photos, "photo")].filter(Boolean).join(" · ") : label(videos, "film");
   if (!visibleFilms.length) {
     let message = "No work matches that search.";
-    if (isPhotoView && !searchInput.value.trim()) {
-      message = photoStatus === "loading" ? "Loading photos…" : photoStatus === "unavailable" ? "Photos are temporarily unavailable. You can open the Drive folder above." : "New photos will appear here as they are uploaded.";
+    if(section&&!searchInput.value.trim()){
+      const status=folderStatus[section.key],kind=isPhotoView?"photos":"work";
+      message=!status?"Loading "+kind+"…":status==="unavailable"?"This collection is temporarily unavailable.":isPhotoView?"New photos will appear here as they are uploaded.":"New work will appear here as it is uploaded.";
     }
     grid.innerHTML = `<p class="empty-state">${message}</p>`;
     return;
@@ -235,11 +253,16 @@ function closeSearch() {
   lastFocus?.focus();
 }
 
-filters.forEach((filter) => filter.addEventListener("click", () => {
-  activeFilter = filter.dataset.filter;
-  filters.forEach((button) => button.classList.toggle("active", button === filter));
+filterBar.addEventListener("click",event=>{
+  const filter=event.target.closest("[data-filter]");
+  if(!filter)return;
+  activeFilter=filter.dataset.filter;
+  filterBar.querySelectorAll(".filter").forEach(button=>{
+    button.classList.toggle("active",button===filter);
+    button.setAttribute("aria-pressed",String(button===filter));
+  });
   renderFilms();
-}));
+});
 
 grid.addEventListener("click", (event) => {
   const card = event.target.closest("[data-film-id]");
@@ -262,12 +285,7 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+renderFilters();
 renderFilms();
-
-if (liveDriveConfig?.apiKey) {
-  refreshLiveDriveGallery().catch((error) => console.warn("Live Drive gallery was not refreshed:", error));
-  window.setInterval(() => {
-    refreshLiveDriveGallery().catch((error) => console.warn("Live Drive gallery was not refreshed:", error));
-  }, 60 * 1000);
-}
-
+refreshLiveDriveGallery().catch(()=>{});
+window.setInterval(()=>refreshLiveDriveGallery().catch(()=>{}),60*1000);
