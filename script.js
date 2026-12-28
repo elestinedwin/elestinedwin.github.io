@@ -148,9 +148,6 @@ function renderFilms() {
   const isPhotoView=section?.media==="image";
   workHeading.classList.toggle("is-wedding-view", isWeddingView);
   workTitle.textContent=section?SECTIONS.title(section):"Selected work";
-  const source=document.querySelector("#photo-source");
-  source.hidden=!isPhotoView;
-  if(isPhotoView)source.querySelector("a").href=SECTIONS.folderUrl(section);
   const photos = visibleFilms.filter((film) => film.isPhoto).length;
   const videos = visibleFilms.length - photos;
   const label = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
