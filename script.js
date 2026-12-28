@@ -33,13 +33,18 @@ const playerTitle = document.querySelector("#player-title");
 const playerCategory = document.querySelector("#player-category");
 const playerPosition = document.querySelector("#player-position");
 const liveDriveConfig = window.DRIVE_GALLERY_CONFIG;
+const photoFolder = { id: "1FRbBkAlsV2FaRX2GZwgPkmvccBlScM1R", category: "photo", display: "Photo", mimePrefix: "image/" };
 const liveDriveFolders = [
   { id: "1Q9ggNqy97KpFJl_OSEyClvQ4CvUNb3eP", category: "wedding", display: "Wedding" },
   { id: "17EIbqk4WS5Gt4HNpcT4DnZuGCc-tDxGg", category: "corporate", display: "Corporate" },
   { id: "1YrBIR_c9jiumiudIZ8sDDsPxOk52tVQf", category: "reels", display: "Reel" },
+  photoFolder,
 ];
 let activeFilter = "all";
+let viewerIds = [];
 let currentFilmIndex = 0;
+let photoStatus = liveDriveConfig?.apiKey ? "loading" : "unavailable";
+let refreshing = false;
 let lastFocus;
 
 function filteredFilms() {
@@ -47,8 +52,8 @@ function filteredFilms() {
   return films.filter((film) => (activeFilter === "all" || film.category === activeFilter) && film.title.toLowerCase().includes(query));
 }
 
-function thumbUrl(id, version = "") {
-  const params = new URLSearchParams({ id, sz: "w1000" });
+function thumbUrl(id, version = "", size = "w1000") {
+  const params = new URLSearchParams({ id, sz: size });
   if (version) params.set("v", version);
   return `https://drive.google.com/thumbnail?${params}`;
 }
@@ -87,47 +92,74 @@ async function readDriveFolder(folder) {
   } while (pageToken);
 
   return files
-    .filter((file) => file.mimeType?.startsWith("video/"))
+    .filter((file) => file.mimeType?.startsWith(folder.mimePrefix || "video/") && /^[A-Za-z0-9_-]+$/.test(file.id))
     .map((file) => ({
       id: file.id,
       title: filmTitle(file.name),
       category: folder.category,
       display: folder.display,
       thumbnailVersion: file.modifiedTime,
+      isPhoto: folder.category === "photo",
     }));
 }
 
 async function refreshLiveDriveGallery() {
-  if (!liveDriveConfig?.apiKey) return;
-
-  const groups = await Promise.all(liveDriveFolders.map(readDriveFolder));
-  const liveFilms = groups.flat();
-  if (!liveFilms.length) return;
-
-  films = liveFilms;
-  renderFilms();
+  if (!liveDriveConfig?.apiKey || refreshing) return;
+  refreshing = true;
+  try {
+    const groups = await Promise.allSettled(liveDriveFolders.map(readDriveFolder));
+    const previousStatus = photoStatus;
+    const updated = liveDriveFolders.flatMap((folder, index) => {
+      const result = groups[index];
+      if (folder.category === "photo") photoStatus = result.status === "fulfilled" ? "ready" : "unavailable";
+      // A failure in one folder must never remove the other collections.
+      return result.status === "fulfilled" ? result.value : films.filter((film) => film.category === folder.category);
+    });
+    if (JSON.stringify(updated) !== JSON.stringify(films) || photoStatus !== previousStatus) {
+      films = updated;
+      renderFilms();
+    }
+  } finally {
+    refreshing = false;
+  }
 }
+
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 
 function renderFilms() {
   const visibleFilms = filteredFilms();
   const isWeddingView = activeFilter === "wedding";
+  const isPhotoView = activeFilter === "photo";
   workHeading.classList.toggle("is-wedding-view", isWeddingView);
-  workTitle.textContent = isWeddingView ? "Wedding films" : "Selected work";
-  workCount.textContent = `${visibleFilms.length} ${visibleFilms.length === 1 ? "film" : "films"}`;
+  workTitle.textContent = isWeddingView ? "Wedding films" : isPhotoView ? "Photography" : "Selected work";
+  document.querySelector("#photo-source").hidden = !isPhotoView;
+  const photos = visibleFilms.filter((film) => film.isPhoto).length;
+  const videos = visibleFilms.length - photos;
+  const label = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  workCount.textContent = isPhotoView ? label(photos, "photo") : photos ? [videos && label(videos, "film"), label(photos, "photo")].filter(Boolean).join(" · ") : label(videos, "film");
   if (!visibleFilms.length) {
-    grid.innerHTML = `<p class="empty-state">No films match that search.</p>`;
+    let message = "No work matches that search.";
+    if (isPhotoView && !searchInput.value.trim()) {
+      message = photoStatus === "loading" ? "Loading photos…" : photoStatus === "unavailable" ? "Photos are temporarily unavailable. You can open the Drive folder above." : "New photos will appear here as they are uploaded.";
+    }
+    grid.innerHTML = `<p class="empty-state">${message}</p>`;
     return;
   }
-  grid.innerHTML = visibleFilms.map((film) => `
-    <button class="film-card film-card--${film.category}" data-film-id="${film.id}" type="button" aria-label="Play ${film.title}">
-      <img src="${generatedThumbUrl(film)}" data-fallback-src="${thumbUrl(film.id, film.thumbnailVersion)}" alt="" loading="lazy" />
-      <span class="card-play" aria-hidden="true"><span class="play-symbol"></span></span>
+  grid.innerHTML = visibleFilms.map((film) => {
+    const isPhoto = film.isPhoto;
+    const title = escapeHtml(film.title);
+    const thumb = thumbUrl(film.id, film.thumbnailVersion);
+    return `
+    <button class="film-card film-card--${film.category}" data-film-id="${escapeHtml(film.id)}" type="button" aria-label="${isPhoto ? "View" : "Play"} ${title}">
+      <img src="${escapeHtml(isPhoto ? thumb : generatedThumbUrl(film))}" ${isPhoto ? "" : `data-fallback-src="${escapeHtml(thumb)}"`} alt="" loading="lazy" />
+      <span class="card-play" aria-hidden="true">${isPhoto ? '<span class="photo-zoom">+</span>' : '<span class="play-symbol"></span>'}</span>
       <span class="film-card-content">
-        <span class="film-card-type">${film.display}</span>
-        <span class="film-card-title">${film.title}</span>
+        <span class="film-card-type">${escapeHtml(film.display)}</span>
+        <span class="film-card-title">${title}</span>
       </span>
-    </button>
-  `).join("");
+    </button>`;
+  }).join("");
 
   grid.querySelectorAll("img").forEach((image) => {
     image.addEventListener("error", () => {
@@ -138,19 +170,34 @@ function renderFilms() {
         return;
       }
       image.closest(".film-card").classList.add("no-image");
+      image.hidden = true;
     });
   });
 }
 
-function openPlayer(id) {
-  currentFilmIndex = films.findIndex((film) => film.id === id);
-  if (currentFilmIndex < 0) return;
-  const film = films[currentFilmIndex];
-  lastFocus = document.activeElement;
+function openPlayer(id, stepping = false) {
+  const film = films.find((item) => item.id === id);
+  if (!film) return;
+  if (!stepping) {
+    lastFocus = document.activeElement;
+    // Photos browse only photos; videos keep their original video navigation.
+    const collection = film.isPhoto ? filteredFilms().filter((item) => item.isPhoto) : films.filter((item) => !item.isPhoto);
+    viewerIds = collection.map((item) => item.id);
+  }
+  currentFilmIndex = viewerIds.indexOf(id);
   playerTitle.textContent = film.title;
   playerCategory.textContent = film.display.toUpperCase();
-  playerPosition.textContent = `${currentFilmIndex + 1} / ${films.length}`;
-  playerFrame.innerHTML = `<iframe src="https://drive.google.com/file/d/${film.id}/preview" title="${film.title}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+  playerPosition.textContent = `${currentFilmIndex + 1} / ${viewerIds.length}`;
+  playerFrame.classList.toggle("photo-frame", !!film.isPhoto);
+  if (film.isPhoto) {
+    const src = thumbUrl(film.id, film.thumbnailVersion, "w2000");
+    const href = `https://drive.google.com/file/d/${encodeURIComponent(film.id)}/view`;
+    playerFrame.innerHTML = `<img class="photo-preview" src="${escapeHtml(src)}" alt="${escapeHtml(film.title)}" /><a class="photo-original" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">Open original in Drive ↗</a>`;
+    const image = playerFrame.querySelector("img");
+    image.addEventListener("error", () => { image.hidden = true; });
+  } else {
+    playerFrame.innerHTML = `<iframe src="https://drive.google.com/file/d/${encodeURIComponent(film.id)}/preview" title="${escapeHtml(film.title)}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+  }
   playerLayer.classList.add("open");
   playerLayer.setAttribute("aria-hidden", "false");
   document.body.style.overflow = "hidden";
@@ -161,13 +208,16 @@ function closePlayer() {
   playerLayer.classList.remove("open");
   playerLayer.setAttribute("aria-hidden", "true");
   playerFrame.innerHTML = "";
+  playerFrame.classList.remove("photo-frame");
   document.body.style.overflow = "";
   lastFocus?.focus();
 }
 
 function stepFilm(direction) {
-  currentFilmIndex = (currentFilmIndex + direction + films.length) % films.length;
-  openPlayer(films[currentFilmIndex].id);
+  viewerIds = viewerIds.filter((id) => films.some((film) => film.id === id));
+  if (!viewerIds.length) { closePlayer(); return; }
+  currentFilmIndex = (currentFilmIndex + direction + viewerIds.length) % viewerIds.length;
+  openPlayer(viewerIds[currentFilmIndex], true);
 }
 
 function openSearch() {
@@ -220,3 +270,4 @@ if (liveDriveConfig?.apiKey) {
     refreshLiveDriveGallery().catch((error) => console.warn("Live Drive gallery was not refreshed:", error));
   }, 60 * 1000);
 }
+

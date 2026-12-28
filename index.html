@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="A selected film portfolio by Elestin Edwin — wedding stories, corporate work, and short-form reels."
+      content="A selected film portfolio by Elestin Edwin — wedding stories, corporate work, short-form reels, and photography."
     />
     <title>Elestin Edwin — Motion Portfolio</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -14,7 +14,7 @@
       href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="styles.css?v=contact-links" />
+    <link rel="stylesheet" href="styles.css?v=photo-gallery-v1" />
   </head>
   <body>
     <a class="skip-link" href="#work">Skip to portfolio</a>
@@ -30,7 +30,7 @@
         <a href="#contact">Contact</a>
       </nav>
 
-      <button class="search-button" id="open-search" type="button" aria-label="Search films">
+      <button class="search-button" id="open-search" type="button" aria-label="Search portfolio">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.35-4.35m2.35-5.15a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z" /></svg>
         <span>Search</span>
       </button>
@@ -64,8 +64,10 @@
           <button class="filter" data-filter="wedding" type="button">Wedding</button>
           <button class="filter" data-filter="corporate" type="button">Corporate</button>
           <button class="filter" data-filter="reels" type="button">Reels</button>
+          <button class="filter" data-filter="photo" type="button">Photo</button>
         </div>
 
+        <p id="photo-source" class="photo-source" hidden><a href="https://drive.google.com/drive/folders/1FRbBkAlsV2FaRX2GZwgPkmvccBlScM1R?usp=sharing" target="_blank" rel="noopener noreferrer">View photo folder ↗</a></p>
         <div class="film-grid" id="film-grid" aria-live="polite"></div>
       </section>
 
@@ -112,7 +114,7 @@
 
     <footer class="site-footer">
       <a class="brand footer-brand" href="#top"><span>Elestin</span><em>Edwin</em></a>
-      <p>Wedding films · Corporate stories · Reels</p>
+      <p>Wedding films · Corporate stories · Reels · Photography</p>
       <a class="text-link" href="#top">Back to top <span aria-hidden="true">↑</span></a>
     </footer>
 
@@ -124,7 +126,7 @@
         </div>
         <label class="search-input-wrap" for="film-search">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.35-4.35m2.35-5.15a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z" /></svg>
-          <input id="film-search" type="search" autocomplete="off" placeholder="Search a film or project" />
+          <input id="film-search" type="search" autocomplete="off" placeholder="Search a film, photo or project" />
         </label>
         <p class="search-help">Press <kbd>Esc</kbd> to close</p>
       </div>
@@ -146,6 +148,7 @@
     </div>
 
     <script src="drive-config.js"></script>
-    <script src="script.js?v=wedding-title-center"></script>
+    <script src="script.js?v=photo-gallery-v1"></script>
   </body>
 </html>
+
